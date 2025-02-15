@@ -1,0 +1,17 @@
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\bin\Debug\net8.0-windows\EoloPrinter.exe
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\bin\Debug\net8.0-windows\EoloPrinter.deps.json
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\bin\Debug\net8.0-windows\EoloPrinter.runtimeconfig.json
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\bin\Debug\net8.0-windows\EoloPrinter.dll
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\bin\Debug\net8.0-windows\EoloPrinter.pdb
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.Form1.resources
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.csproj.GenerateResource.cache
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.AssemblyInfoInputs.cache
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.AssemblyInfo.cs
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.csproj.CoreCompileInputs.cache
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.dll
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\refint\EoloPrinter.dll
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.pdb
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.genruntimeconfig.cache
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\ref\EoloPrinter.dll
+C:\Users\jose_\source\repos\EoloPrinter\EoloPrinter\obj\Debug\net8.0-windows\EoloPrinter.Form2.resources
