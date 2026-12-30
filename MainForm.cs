@@ -7,7 +7,7 @@ namespace EoloPrinter
 {
     public class MainForm : Form
     {
-        private const string AppVersion = "2.0";
+        private static readonly string AppVersion = Updater.Current.ToString(3);
         private const string DefaultTestImageUrl = "https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png";
 
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(40) };
@@ -25,6 +25,7 @@ namespace EoloPrinter
         private readonly RadioButton _rb80 = new();
         private readonly NumericUpDown _numPort = new();
         private readonly TextBox _txtOrigins = new();
+        private readonly CheckBox _chkAnyOrigin = new();
         private readonly ComboBox _cmbImageMode = new();
         private readonly CheckBox _chkDither = new();
         private readonly Label _lblStatus = new();
@@ -32,6 +33,11 @@ namespace EoloPrinter
         private readonly TextBox _txtJson = new();
         private readonly TextBox _txtLog = new();
         private readonly List<Button> _testButtons = new();
+        private readonly Spinner _spinner = new();
+        private readonly Label _lblUpdate = new();
+        private readonly ProgressBar _prgUpdate = new();
+        private readonly Button _btnUpdate = new();
+        private bool _checkingUpdate;
 
         public MainForm()
         {
@@ -49,7 +55,7 @@ namespace EoloPrinter
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             Text = $"Eolo Printer v{AppVersion}";
-            ClientSize = new Size(760, 700);
+            ClientSize = new Size(760, 740);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -62,10 +68,19 @@ namespace EoloPrinter
                 Location = new Point(16, 10),
                 AutoSize = true
             };
-            _lblStatus.Location = new Point(200, 20);
+            var lblVersion = new Label
+            {
+                Text = $"v{AppVersion}",
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(99, 121, 154),
+                AutoSize = true
+            };
+            lblVersion.Location = new Point(title.Left + title.PreferredWidth, 21);
+            _lblStatus.Location = new Point(lblVersion.Left + lblVersion.PreferredWidth + 14, 21);
             _lblStatus.AutoSize = true;
             _lblStatus.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
             Controls.Add(title);
+            Controls.Add(lblVersion);
             Controls.Add(_lblStatus);
 
             // --- Configuración ---
@@ -102,6 +117,13 @@ namespace EoloPrinter
             _txtOrigins.Size = new Size(380, 23);
             _txtOrigins.PlaceholderText = "https://eolo.app, http://localhost:3000  (o * para cualquiera)";
             grpConfig.Controls.Add(_txtOrigins);
+
+            _chkAnyOrigin.Text = "Sin bloqueo CORS";
+            _chkAnyOrigin.Location = new Point(600, 90);
+            _chkAnyOrigin.AutoSize = true;
+            _chkAnyOrigin.CheckedChanged += (_, _) => _txtOrigins.Enabled = !_chkAnyOrigin.Checked;
+            new ToolTip().SetToolTip(_chkAnyOrigin, "Permite que cualquier página web mande a imprimir, sin revisar el origen.");
+            grpConfig.Controls.Add(_chkAnyOrigin);
 
             grpConfig.Controls.Add(MakeLabel("Modo de imagen:", 14, 124));
             _cmbImageMode.Location = new Point(210, 120);
@@ -168,6 +190,25 @@ namespace EoloPrinter
             _txtLog.BackColor = Color.White;
             Controls.Add(_txtLog);
 
+            // --- Actualizaciones ---
+            Controls.Add(new Label { BorderStyle = BorderStyle.Fixed3D, Location = new Point(16, 698), Size = new Size(728, 2) });
+            _spinner.Location = new Point(16, 710);
+            _spinner.Visible = false;
+            Controls.Add(_spinner);
+            _lblUpdate.Location = new Point(16, 712);
+            _lblUpdate.AutoSize = true;
+            _lblUpdate.Text = $"Versión instalada: v{AppVersion}";
+            Controls.Add(_lblUpdate);
+            _prgUpdate.Location = new Point(360, 712);
+            _prgUpdate.Size = new Size(218, 16);
+            _prgUpdate.Visible = false;
+            Controls.Add(_prgUpdate);
+            _btnUpdate.Text = "Buscar actualización";
+            _btnUpdate.Location = new Point(590, 705);
+            _btnUpdate.Size = new Size(154, 28);
+            _btnUpdate.Click += async (_, _) => await CheckUpdateAsync(true);
+            Controls.Add(_btnUpdate);
+
             ResumeLayout(false);
             PerformLayout();
         }
@@ -207,6 +248,8 @@ namespace EoloPrinter
             _rb80.Checked = _config.PaperWidthMm != 58;
             _numPort.Value = _config.Port;
             _txtOrigins.Text = _config.AllowedOrigins;
+            _chkAnyOrigin.Checked = _config.AllowAnyOrigin;
+            _txtOrigins.Enabled = !_config.AllowAnyOrigin;
             _cmbImageMode.SelectedIndex = _config.ImageMode == "bandas" ? 1 : 0;
             _chkDither.Checked = _config.Dither;
         }
@@ -225,6 +268,7 @@ namespace EoloPrinter
             cfg.PaperWidthMm = _rb58.Checked ? 58 : 80;
             cfg.Port = (int)_numPort.Value;
             cfg.AllowedOrigins = _txtOrigins.Text.Trim();
+            cfg.AllowAnyOrigin = _chkAnyOrigin.Checked;
             cfg.ImageMode = _cmbImageMode.SelectedIndex == 1 ? "bandas" : "raster";
             cfg.Dither = _chkDither.Checked;
 
@@ -233,7 +277,8 @@ namespace EoloPrinter
             try
             {
                 cfg.Save();
-                Log($"Configuración guardada: \"{cfg.PrinterName}\", {cfg.PaperWidthMm}mm, puerto {cfg.Port}");
+                Log($"Configuración guardada: \"{cfg.PrinterName}\", {cfg.PaperWidthMm}mm, puerto {cfg.Port}, " +
+                    (cfg.AllowAnyOrigin ? "sin bloqueo CORS (cualquier origen)" : $"orígenes: {cfg.AllowedOrigins}"));
             }
             catch (Exception ex)
             {
@@ -399,6 +444,88 @@ namespace EoloPrinter
             finally
             {
                 foreach (var b in _testButtons) b.Enabled = true;
+            }
+        }
+
+        // ---------- Actualizaciones ----------
+
+        protected override async void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            await CheckUpdateAsync(false);
+        }
+
+        private void SetUpdateStatus(string text, Color color, bool spinning)
+        {
+            _spinner.Spinning = spinning;
+            _lblUpdate.Left = spinning ? _spinner.Right + 8 : _spinner.Left;
+            _lblUpdate.ForeColor = color;
+            _lblUpdate.Text = text;
+        }
+
+        /// <summary>Pregunta a la API por la versión vigente; si es más nueva, ofrece descargarla e instalarla.</summary>
+        private async Task CheckUpdateAsync(bool manual)
+        {
+            if (_checkingUpdate) return;
+            _checkingUpdate = true;
+            _btnUpdate.Enabled = false;
+            _prgUpdate.Visible = false;
+            SetUpdateStatus($"v{AppVersion} · Buscando actualizaciones…", SystemColors.ControlText, true);
+            string step = "buscar actualizaciones";
+            try
+            {
+                // La animación se deja ver un momento aunque la API conteste al instante.
+                var minimum = Task.Delay(1200);
+                string endpoint = Environment.GetEnvironmentVariable("EOLOPRINTER_UPDATE_URL") is { Length: > 0 } custom ? custom : _config.UpdateUrl;
+                var info = await Updater.GetLatestAsync(Http, endpoint);
+                await minimum;
+
+                if (info.Version <= Updater.Current)
+                {
+                    SetUpdateStatus($"v{AppVersion} · Tienes la versión más reciente.", Color.ForestGreen, false);
+                    if (manual) Log($"Sin actualizaciones: v{AppVersion} es la versión más reciente.");
+                    return;
+                }
+
+                string latest = info.Version.ToString(3);
+                SetUpdateStatus($"v{AppVersion} · Nueva versión disponible: v{latest}", Color.FromArgb(36, 101, 223), false);
+                Log($"Actualización disponible: v{latest} (instalada: v{AppVersion}).");
+                var answer = MessageBox.Show(this,
+                    $"Una nueva actualización está disponible (v{latest}). Tu versión actual es v{AppVersion}." +
+                    (string.IsNullOrWhiteSpace(info.Notes) ? "" : $"\n\n{info.Notes}") +
+                    "\n\n¿Quieres descargar la nueva versión?",
+                    "Actualización disponible", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+                if (answer != DialogResult.Yes) return;
+
+                step = "descargar la actualización";
+                _prgUpdate.Value = 0;
+                _prgUpdate.Visible = true;
+                SetUpdateStatus($"Descargando v{latest}… 0%", SystemColors.ControlText, true);
+                var progress = new Progress<int>(p =>
+                {
+                    _prgUpdate.Value = Math.Clamp(p, 0, 100);
+                    _lblUpdate.Text = $"Descargando v{latest}… {p}%";
+                });
+                string newFiles = await Updater.DownloadAsync(Http, info, progress);
+
+                step = "instalar la actualización";
+                _prgUpdate.Visible = false;
+                SetUpdateStatus($"Instalando v{latest}… el programa se va a reiniciar.", SystemColors.ControlText, true);
+                Log($"Actualización v{latest} descargada. Reiniciando…");
+                Updater.ReplaceAndRestart(newFiles);
+                await Task.Delay(600);
+                Application.Exit();
+            }
+            catch (Exception ex)
+            {
+                _prgUpdate.Visible = false;
+                SetUpdateStatus($"v{AppVersion} · No se pudo {step}.", Color.Firebrick, false);
+                Log($"No se pudo {step}: {ex.Message}");
+            }
+            finally
+            {
+                _checkingUpdate = false;
+                _btnUpdate.Enabled = true;
             }
         }
 

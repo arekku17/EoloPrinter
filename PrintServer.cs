@@ -63,14 +63,16 @@ namespace EoloPrinter
             {
                 var cfg = _getConfig();
                 string? origin = req.Headers["Origin"];
-                bool originAllowed = origin == null || IsOriginAllowed(origin, cfg.AllowedOrigins);
+                bool originAllowed = origin == null || cfg.AllowAnyOrigin || IsOriginAllowed(origin, cfg.AllowedOrigins);
 
                 if (origin != null && originAllowed)
                 {
                     res.Headers["Access-Control-Allow-Origin"] = origin;
                     res.Headers["Vary"] = "Origin";
                     res.Headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
-                    res.Headers["Access-Control-Allow-Headers"] = "Content-Type";
+                    // Se aceptan los encabezados que pida el navegador en el preflight.
+                    string? requestedHeaders = req.Headers["Access-Control-Request-Headers"];
+                    res.Headers["Access-Control-Allow-Headers"] = string.IsNullOrWhiteSpace(requestedHeaders) ? "Content-Type" : requestedHeaders;
                     res.Headers["Access-Control-Allow-Private-Network"] = "true";
                     res.Headers["Access-Control-Max-Age"] = "600";
                 }

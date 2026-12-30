@@ -16,7 +16,10 @@ namespace EoloPrinter
         /// <summary>Orígenes web permitidos separados por coma. "*" permite cualquiera.</summary>
         public string AllowedOrigins { get; set; } = "https://eolo.app";
 
-        public string CodePage { get; set; } = "IBM860";
+        /// <summary>Sin bloqueo de CORS: cualquier página web puede mandar a imprimir (ignora AllowedOrigins).</summary>
+        public bool AllowAnyOrigin { get; set; } = false;
+
+        public string CodePage{ get; set; } = "IBM860";
 
         /// <summary>"raster" (GS v 0, continuo, recomendado) o "bandas" (ESC *, clásico).</summary>
         public string ImageMode { get; set; } = "raster";
@@ -26,6 +29,9 @@ namespace EoloPrinter
 
         /// <summary>Filas por bloque en modo raster.</summary>
         public int FragmentRows { get; set; } = 240;
+
+        /// <summary>Ruta de la API que devuelve la versión vigente y la liga del ZIP: <c>{ data: { version, url } }</c>.</summary>
+        public string UpdateUrl { get; set; } = "https://eolo-api.fly.dev/api/v1/eoloprinter/version";
 
         /// <summary>Puntos imprimibles por línea (203 dpi).</summary>
         public int PaperDots => PaperWidthMm == 58 ? 384 : 576;
