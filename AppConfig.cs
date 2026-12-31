@@ -17,7 +17,7 @@ namespace EoloPrinter
         public string AllowedOrigins { get; set; } = "https://eolo.app";
 
         /// <summary>Sin bloqueo de CORS: cualquier página web puede mandar a imprimir (ignora AllowedOrigins).</summary>
-        public bool AllowAnyOrigin { get; set; } = false;
+        public bool AllowAnyOrigin { get; set; } = true;
 
         public string CodePage{ get; set; } = "IBM860";
 

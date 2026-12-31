@@ -8,15 +8,8 @@ namespace EoloPrinter
     public class MainForm : Form
     {
         private static readonly string AppVersion = Updater.Current.ToString(3);
-        private const string DefaultTestImageUrl = "https://www.google.com/images/branding/googlelogo/2x/googlelogo_color_272x92dp.png";
 
         private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(40) };
-        private static readonly JsonSerializerOptions PrettyJson = new()
-        {
-            WriteIndented = true,
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        };
-
         private AppConfig _config = AppConfig.Load();
         private readonly PrintServer _server;
 
@@ -29,10 +22,8 @@ namespace EoloPrinter
         private readonly ComboBox _cmbImageMode = new();
         private readonly CheckBox _chkDither = new();
         private readonly Label _lblStatus = new();
-        private readonly TextBox _txtUrl = new();
-        private readonly TextBox _txtJson = new();
         private readonly TextBox _txtLog = new();
-        private readonly List<Button> _testButtons = new();
+        private readonly Button _btnTest = new();
         private readonly Spinner _spinner = new();
         private readonly Label _lblUpdate = new();
         private readonly ProgressBar _prgUpdate = new();
@@ -55,7 +46,7 @@ namespace EoloPrinter
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
             Text = $"Eolo Printer v{AppVersion}";
-            ClientSize = new Size(760, 740);
+            ClientSize = new Size(760, 474);
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -143,45 +134,16 @@ namespace EoloPrinter
             grpConfig.Controls.Add(btnSave);
             Controls.Add(grpConfig);
 
-            // --- Pruebas ---
-            var grpTest = new GroupBox { Text = "Pruebas (envían una petición real a /print)", Location = new Point(16, 236), Size = new Size(728, 300) };
-
-            int x = 14;
-            AddTestButton(grpTest, "Texto", ref x, 24, 70, TestText);
-            AddTestButton(grpTest, "Estilos", ref x, 24, 70, TestStyles);
-            AddTestButton(grpTest, "Imagen base64", ref x, 24, 110, TestImageBase64);
-            AddTestButton(grpTest, "Imagen URL", ref x, 24, 90, TestImageUrl);
-            AddTestButton(grpTest, "QR", ref x, 24, 60, TestQr);
-            AddTestButton(grpTest, "Código de barras", ref x, 24, 120, TestBarcode);
-            AddTestButton(grpTest, "Ticket completo", ref x, 24, 120, TestTicket);
-
-            grpTest.Controls.Add(MakeLabel("URL de imagen de prueba:", 14, 62));
-            _txtUrl.Location = new Point(170, 58);
-            _txtUrl.Size = new Size(544, 23);
-            _txtUrl.Text = DefaultTestImageUrl;
-            grpTest.Controls.Add(_txtUrl);
-
-            grpTest.Controls.Add(MakeLabel("Body (arreglo JSON de comandos). Puedes editarlo y enviarlo:", 14, 90));
-            _txtJson.Location = new Point(14, 110);
-            _txtJson.Size = new Size(700, 146);
-            _txtJson.Multiline = true;
-            _txtJson.ScrollBars = ScrollBars.Vertical;
-            _txtJson.AcceptsReturn = true;
-            _txtJson.AcceptsTab = true;
-            _txtJson.Font = new Font("Consolas", 9F);
-            _txtJson.MaxLength = 0;
-            _txtJson.Text = ToJson(new[] { "AlignCenter()", "BoldMode('Eolo Printer')", "Append('Test')", "NewLines(3)", "FullPaperCut()" });
-            grpTest.Controls.Add(_txtJson);
-
-            var btnSend = new Button { Text = "Enviar body a /print", Location = new Point(554, 262), Size = new Size(160, 28) };
-            btnSend.Click += async (_, _) => await SendAsync(_txtJson.Text);
-            _testButtons.Add(btnSend);
-            grpTest.Controls.Add(btnSend);
-            Controls.Add(grpTest);
+            // --- Prueba ---
+            _btnTest.Text = "Imprimir recibo de prueba";
+            _btnTest.Location = new Point(16, 238);
+            _btnTest.Size = new Size(200, 30);
+            _btnTest.Click += async (_, _) => await TestTicket();
+            Controls.Add(_btnTest);
 
             // --- Registro ---
-            Controls.Add(MakeLabel("Registro:", 16, 544));
-            _txtLog.Location = new Point(16, 564);
+            Controls.Add(MakeLabel("Registro:", 16, 278));
+            _txtLog.Location = new Point(16, 298);
             _txtLog.Size = new Size(728, 124);
             _txtLog.Multiline = true;
             _txtLog.ReadOnly = true;
@@ -191,20 +153,20 @@ namespace EoloPrinter
             Controls.Add(_txtLog);
 
             // --- Actualizaciones ---
-            Controls.Add(new Label { BorderStyle = BorderStyle.Fixed3D, Location = new Point(16, 698), Size = new Size(728, 2) });
-            _spinner.Location = new Point(16, 710);
+            Controls.Add(new Label { BorderStyle = BorderStyle.Fixed3D, Location = new Point(16, 432), Size = new Size(728, 2) });
+            _spinner.Location = new Point(16, 444);
             _spinner.Visible = false;
             Controls.Add(_spinner);
-            _lblUpdate.Location = new Point(16, 712);
+            _lblUpdate.Location = new Point(16, 446);
             _lblUpdate.AutoSize = true;
             _lblUpdate.Text = $"Versión instalada: v{AppVersion}";
             Controls.Add(_lblUpdate);
-            _prgUpdate.Location = new Point(360, 712);
+            _prgUpdate.Location = new Point(360, 446);
             _prgUpdate.Size = new Size(218, 16);
             _prgUpdate.Visible = false;
             Controls.Add(_prgUpdate);
             _btnUpdate.Text = "Buscar actualización";
-            _btnUpdate.Location = new Point(590, 705);
+            _btnUpdate.Location = new Point(590, 439);
             _btnUpdate.Size = new Size(154, 28);
             _btnUpdate.Click += async (_, _) => await CheckUpdateAsync(true);
             Controls.Add(_btnUpdate);
@@ -214,15 +176,6 @@ namespace EoloPrinter
         }
 
         private static Label MakeLabel(string text, int x, int y) => new() { Text = text, Location = new Point(x, y), AutoSize = true };
-
-        private void AddTestButton(Control parent, string text, ref int x, int y, int width, Func<Task> action)
-        {
-            var btn = new Button { Text = text, Location = new Point(x, y), Size = new Size(width, 28) };
-            btn.Click += async (_, _) => await action();
-            parent.Controls.Add(btn);
-            _testButtons.Add(btn);
-            x += width + 6;
-        }
 
         // ---------- Configuración ----------
 
@@ -306,95 +259,24 @@ namespace EoloPrinter
             }
         }
 
-        // ---------- Pruebas ----------
+        // ---------- Prueba ----------
 
-        private Task TestText() => SendCommandsAsync(
-            "Append('Prueba de texto')",
-            "Append('Acentos: áéíóú ñ Ñ ü ¿? ¡!')",
-            "Separator()",
-            "AlignLeft()", "Append('Izquierda')",
-            "AlignCenter()", "Append('Centro')",
-            "AlignRight()", "Append('Derecha')",
-            "AlignLeft()",
-            "NewLines(3)",
-            "FullPaperCut()");
-
-        private Task TestStyles() => SendCommandsAsync(
-            "Append('Normal')",
-            "BoldMode('Negrita')",
-            "UnderlineMode('Subrayado')",
-            "ExpandedMode('Expandido')",
-            "CondensedMode('Condensado')",
-            "DoubleWidth2()", "Append('Doble ancho 2')",
-            "DoubleWidth3()", "Append('Doble 3')",
-            "NormalWidth()",
-            "Separator('=')",
-            "NewLines(3)",
-            "FullPaperCut()");
-
-        private Task TestImageBase64()
+        /// <summary>Manda un recibo de ejemplo a /print, igual que lo haría la página web.</summary>
+        private async Task TestTicket()
         {
-            string base64;
+            string logo;
             using (var ms = new MemoryStream())
             {
                 Properties.Resources.EOLO_PERFIL_600px.Save(ms, ImageFormat.Png);
-                base64 = Convert.ToBase64String(ms.ToArray());
+                logo = Convert.ToBase64String(ms.ToArray());
             }
-            int width = _config.PaperWidthMm == 58 ? 240 : 320;
-            return SendCommandsAsync(
-                "AlignCenter()",
-                $"Image('{base64}', {width})",
-                "Append('Imagen enviada en base64')",
-                "AlignLeft()",
-                "NewLines(3)",
-                "FullPaperCut()");
-        }
-
-        private Task TestImageUrl()
-        {
-            string url = _txtUrl.Text.Trim();
-            if (url.Length == 0)
+            var commands = new[]
             {
-                MessageBox.Show(this, "Escribe la URL de una imagen para la prueba.", Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return Task.CompletedTask;
-            }
-            return SendCommandsAsync(
                 "AlignCenter()",
-                $"Image('{Escape(url)}')",
-                "Append('Imagen enviada por URL')",
-                "AlignLeft()",
-                "NewLines(3)",
-                "FullPaperCut()");
-        }
-
-        private Task TestQr() => SendCommandsAsync(
-            "AlignCenter()",
-            "QrCode('https://eolo.app')",
-            "Append('https://eolo.app')",
-            "AlignLeft()",
-            "NewLines(3)",
-            "FullPaperCut()");
-
-        private Task TestBarcode() => SendCommandsAsync(
-            "AlignCenter()",
-            "Append('Code128')",
-            "Code128('EOLO-12345', BelowBarcode)",
-            "NewLines(1)",
-            "Append('Code39')",
-            "Code39('12345', BelowBarcode)",
-            "AlignLeft()",
-            "NewLines(3)",
-            "FullPaperCut()");
-
-        private Task TestTicket()
-        {
-            string url = _txtUrl.Text.Trim();
-            var cmds = new List<string> { "AlignCenter()" };
-            if (url.Length > 0) cmds.Add($"Image('{Escape(url)}', {(_config.PaperWidthMm == 58 ? 200 : 280)})");
-            cmds.AddRange(new[]
-            {
+                $"Image('{logo}', {(_config.PaperWidthMm == 58 ? 200 : 280)})",
+                "NewLines(1)",
                 "BoldMode('ESTACIONAMIENTO EOLO')",
-                "Append('Ticket de prueba')",
+                "Append('Recibo de prueba')",
                 "AlignLeft()",
                 "Separator()",
                 $"Append('Fecha: {DateTime.Now:dd/MM/yyyy HH:mm}')",
@@ -411,28 +293,12 @@ namespace EoloPrinter
                 "AlignLeft()",
                 "NewLines(3)",
                 "FullPaperCut()"
-            });
-            return SendCommandsAsync(cmds.ToArray());
-        }
+            };
 
-        private static string Escape(string s) => s.Replace("\\", "\\\\").Replace("'", "\\'");
-
-        private static string ToJson(string[] commands) => JsonSerializer.Serialize(commands, PrettyJson);
-
-        private Task SendCommandsAsync(params string[] commands)
-        {
-            string json = ToJson(commands);
-            // Los base64 son enormes: en el cuadro de texto se muestran recortados, pero se envían completos.
-            _txtJson.Text = ToJson(commands.Select(c => c.Length > 300 ? c[..60] + "…(recortado)…" + c[^24..] : c).ToArray());
-            return SendAsync(json);
-        }
-
-        private async Task SendAsync(string json)
-        {
-            foreach (var b in _testButtons) b.Enabled = false;
+            _btnTest.Enabled = false;
             try
             {
-                using var content = new StringContent(json, Encoding.UTF8, "application/json");
+                using var content = new StringContent(JsonSerializer.Serialize(commands), Encoding.UTF8, "application/json");
                 using var response = await Http.PostAsync($"http://localhost:{_config.Port}/print", content);
                 string body = await response.Content.ReadAsStringAsync();
                 Log($"Respuesta {(int)response.StatusCode}: {body}");
@@ -443,7 +309,7 @@ namespace EoloPrinter
             }
             finally
             {
-                foreach (var b in _testButtons) b.Enabled = true;
+                _btnTest.Enabled = true;
             }
         }
 
